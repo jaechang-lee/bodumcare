@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>보듬케어 Advanced 3D Healthcare Report Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-dark: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent: #3b82f6; /* Blue */
+            --success: #10b981; /* Green */
+            --warning: #f59e0b; /* Orange */
+            --danger: #ef4444; /* Red */
+            --purple: #8b5cf6;
+        }
+
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .dashboard-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* --- Header --- */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: var(--card-dark);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+
+        .header-title h1 { margin: 0; font-size: 1.8rem; }
+        .header-title p { margin: 5px 0 0; color: var(--text-secondary); }
+        .user-profile { text-align: right; }
+        .user-id { font-weight: bold; color: var(--accent); display: block; }
+
+        /* --- Tabs Navigation --- */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #334155;
+            padding-bottom: 10px;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            padding: 12px 24px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.05); }
+        .tab-btn.active {
+            color: var(--text-primary);
+            background: var(--accent);
+        }
+
+        /* --- Tab Content Layout --- */
+        .tab-content { display: none; animation: fadeIn 0.5s ease; }
+        .tab-content.active { display: grid; grid-template-columns: repeat(12, 1fr); gap: 24px; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* --- Components & Cards --- */
+        .card {
+            background: var(--card-dark);
+            padding: 24px;
+            border-radius: 16px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .col-span-3 { grid-column: span 3; }
+        .col-span-4 { grid-column: span 4; }
+        .col-span-6 { grid-column: span 6; }
+        .col-span-8 { grid-column: span 8; }
+        .col-span-12 { grid-column: span 12; }
+
+        h2.card-title {
+            margin-top: 0;
+            font-size: 1.3rem;
+            border-left: 4px solid var(--accent);
+            padding-left: 12px;
+            margin-bottom: 20px;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .metric-box {
+            background: rgba(255,255,255,0.03);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        .metric-box .label { display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px; }
+        .metric-box .value { font-size: 1.4rem; font-weight: 700; }
+        .metric-box .unit { font-size: 0.9rem; color: var(--text-secondary); font-weight: normal;}
+
+        /* Status Colors */
+        .txt-accent { color: var(--accent); }
+        .txt-success { color: var(--success); }
+        .txt-warning { color: var(--warning); }
+        .txt-danger { color: var(--danger); }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            height: 250px; /* 기본 높이 */
+            width: 100%;
+        }
+        .chart-container.large { height: 350px; }
+
+        /* Comparison Bar/Gauge */
+        .comparison-bar-container { margin-bottom: 15px; }
+        .comparison-label { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9rem;}
+        .progress-track { background: #334155; height: 10px; border-radius: 5px; overflow: hidden; position: relative;}
+        .progress-fill { height: 100%; background: var(--accent); border-radius: 5px; }
+        .marker { position: absolute; top: -2px; width: 4px; height: 14px; background: #fff; border: 1px solid var(--bg-dark);}
+
+    </style>
+</head>
+<body>
+
+<div class="dashboard-container">
+    <header>
+        <div class="header-title">
+            <h1>보듬케어 3D모션 & 바디 스캔 분석 리포트</h1>
+            <p>Intel RealSense™ 기반 3D 모션 & 바디 스캔 분석</p>
+        </div>
+        <div class="user-profile">
+            <span class="user-id">ID: USER-20260204-A</span>
+            <span style="color: var(--text-secondary);">김철수 님 (남성, 34세)</span><br>
+            <span style="color: var(--text-secondary); font-size: 0.9rem;">측정일시: 2026.02.04 14:30</span>
+        </div>
+    </header>
+
+    <nav class="tabs">
+        <button class="tab-btn active" onclick="openTab(event, 'tab-overview')">대시보드 개요</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-body-vitals')">신체 및 활력징후</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-motion-gait')">움직임 및 보행 분석 (상세)</button>
+        <button class="tab-btn" onclick="openTab(event, 'tab-lifestyle-clinical')">라이프스타일 및 기타 임상</button>
+    </nav>
+
+    <div id="tab-overview" class="tab-content active">
+        <div class="card col-span-4" style="text-align: center;">
+            <h2 class="card-title" style="border-color: var(--purple);">종합 건강 점수</h2>
+            <div style="position: relative; width: 200px; margin: 0 auto;">
+                 <canvas id="scoreChart"></canvas>
+                 <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -40%);">
+                     <span style="font-size: 2.5rem; font-weight: 800; color: var(--purple);">85</span>
+                     <span style="display:block; color: var(--text-secondary);">/ 100점</span>
+                 </div>
+            </div>
+            <p style="margin-top: 15px; color: var(--text-secondary);">"전반적으로 우수한 상태이나, 동적 균형 능력의 개선이 필요합니다."</p>
+        </div>
+
+        <div class="card col-span-4">
+            <h2 class="card-title" style="border-color: var(--warning);">주요 관심 알림 (Alerts)</h2>
+            <ul style="list-style: none; padding: 0; margin: 0;">
+                <li style="margin-bottom: 15px; padding-left: 25px; position: relative;">
+                    <span style="color: var(--warning); position: absolute; left: 0;">⚠️</span>
+                    <strong>보행 비대칭 발견:</strong> 오른쪽 다리의 지지 시간이 왼쪽보다 7% 깁니다.
+                </li>
+                <li style="margin-bottom: 15px; padding-left: 25px; position: relative;">
+                    <span style="color: var(--warning); position: absolute; left: 0;">⚠️</span>
+                    <strong>자세 불균형:</strong> 거북목 증상(경추 전만 15°)이 관찰됩니다.
+                </li>
+                 <li style="padding-left: 25px; position: relative;">
+                    <span style="color: var(--success); position: absolute; left: 0;">✅</span>
+                    <strong>개선 사항:</strong> 지난달 대비 허리둘레가 1.5cm 감소했습니다.
+                </li>
+            </ul>
+        </div>
+
+         <div class="card col-span-4">
+            <h2 class="card-title">3D Body Summary</h2>
+             <div class="chart-container" style="height: 200px; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); border: 2px dashed #334155; border-radius: 10px;">
+                <p>3D 아바타 / 스켈레톤 뷰 영역<br>(실제 구현 시 WebGL 캔버스 배치)</p>
+            </div>
+            <div style="display: flex; justify-content: space-around; margin-top: 15px;">
+                <div class="metric-box"><span class="label">키 (Scan)</span><span class="value">176.5</span> <span class="unit">cm</span></div>
+                <div class="metric-box"><span class="label">체중 (입력)</span><span class="value">72.0</span> <span class="unit">kg</span></div>
+                 <div class="metric-box"><span class="label">BMI</span><span class="value txt-success">23.1</span> <span class="unit">(정상)</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-body-vitals" class="tab-content">
+        <div class="card col-span-8">
+            <h2 class="card-title">주요 신체 둘레 및 변화 추이 (Trend)</h2>
+            <div class="chart-container large">
+                <canvas id="bodyTrendChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card col-span-4">
+             <h2 class="card-title">현재 세션 측정값 (눈바디)</h2>
+             <div class="metric-grid">
+                 <div class="metric-box"><span class="label">어깨 너비</span><span class="value">44.2</span> <span class="unit">cm</span></div>
+                 <div class="metric-box"><span class="label">가슴 둘레</span><span class="value">98.5</span> <span class="unit">cm</span></div>
+                 <div class="metric-box"><span class="label">허리 둘레</span><span class="value">81.0</span> <span class="unit">cm</span></div>
+                 <div class="metric-box"><span class="label">엉덩이 둘레</span><span class="value">95.3</span> <span class="unit">cm</span></div>
+                 <div class="metric-box"><span class="label">허벅지(좌)</span><span class="value">54.1</span> <span class="unit">cm</span></div>
+                 <div class="metric-box"><span class="label">허벅지(우)</span><span class="value">54.3</span> <span class="unit">cm</span></div>
+             </div>
+        </div>
+
+        <div class="card col-span-6">
+            <h2 class="card-title" style="border-color: var(--danger);">비접촉 활력 징후 (Vital Signs)</h2>
+            <div style="display: flex; gap: 20px; align-items: center;">
+                <div class="chart-container" style="flex: 1; height: 150px;">
+                     <canvas id="hrChart"></canvas>
+                </div>
+                <div class="metric-grid" style="flex: 1;">
+                    <div class="metric-box" style="background: rgba(239, 68, 68, 0.1);">
+                        <span class="label">심박수 (HR)</span><span class="value txt-danger">78</span> <span class="unit">bpm</span>
+                    </div>
+                    <div class="metric-box"><span class="label">호흡수</span><span class="value">16</span> <span class="unit">회/분</span></div>
+                    <div class="metric-box"><span class="label">산소포화도</span><span class="value txt-success">98%</span></div>
+                    <div class="metric-box"><span class="label">스트레스 수준</span><span class="value txt-warning">보통</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card col-span-6">
+            <h2 class="card-title">체성분 분석 (AI 추정)</h2>
+            <div class="comparison-bar-container">
+                <div class="comparison-label"><span>체지방률 (Body Fat %)</span> <span><strong class="txt-warning">21.5%</strong> (경계)</span></div>
+                <div class="progress-track"><div class="progress-fill" style="width: 43%; background: var(--warning);"></div><div class="marker" style="left: 35%;" title="표준 범위 중앙"></div></div>
+                <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary);"><span>낮음(10%)</span><span>표준(15-20%)</span><span>높음(30%+)</span></div>
+            </div>
+             <div class="metric-grid" style="margin-top: 20px;">
+                <div class="metric-box"><span class="label">신체 부피(Volume)</span><span class="value">76.4</span> <span class="unit">L</span></div>
+                <div class="metric-box"><span class="label">복부 비만율(WHR)</span><span class="value">0.85</span> <span class="unit">정상</span></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-motion-gait" class="tab-content">
+        <div class="card col-span-12">
+            <h2 class="card-title" style="border-color: var(--accent);">1. 보행 시공간 매개변수 및 대칭성 분석</h2>
+            <div style="display: flex; gap: 30px;">
+                <div class="metric-grid" style="flex: 1; grid-template-columns: repeat(2, 1fr);">
+                    <div class="metric-box" style="background: rgba(59, 130, 246, 0.1);"><span class="label">평균 보행 속도</span><span class="value txt-accent">1.35</span> <span class="unit">m/s</span></div>
+                    <div class="metric-box"><span class="label">분당 발수 (Cadence)</span><span class="value">115</span> <span class="unit">steps/min</span></div>
+                    <div class="metric-box"><span class="label">평균 보폭 (Stride Length)</span><span class="value">1.42</span> <span class="unit">m</span></div>
+                    <div class="metric-box"><span class="label">보행 주기 시간</span><span class="value">1.05</span> <span class="unit">sec</span></div>
+                </div>
+                <div style="flex: 1.5; padding-left: 20px; border-left: 1px solid rgba(255,255,255,0.1);">
+                    <h3 style="margin-top: 0; font-size: 1rem; color: var(--text-secondary);">좌우 대칭성 (Symmetry Index)</h3>
+
+                    <div class="comparison-bar-container">
+                        <div class="comparison-label"><span>입각기 시간 (Stance Time)</span> <span class="txt-warning">비대칭 (R > L 7%)</span></div>
+                        <div class="progress-track" style="background: #e2e8f0;">
+                            <div style="position: absolute; left: 50%; width: 2px; height: 100%; background: #333;"></div>
+                            <div class="progress-fill" style="width: 7%; left: 50%; position: absolute; background: var(--warning);"></div> </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary);"><span>Left Dominant</span><span>Balanced</span><span>Right Dominant</span></div>
+                    </div>
+
+                    <div class="comparison-bar-container">
+                        <div class="comparison-label"><span>보폭 길이 (Step Length)</span> <span class="txt-success">대칭적 (Diff < 2%)</span></div>
+                        <div class="progress-track" style="background: #e2e8f0;">
+                            <div style="position: absolute; left: 50%; width: 2px; height: 100%; background: #333;"></div>
+                            <div class="progress-fill" style="width: 1%; left: 49.5%; position: absolute; background: var(--success);"></div>
+                        </div>
+                         <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary);"><span>Left</span><span>Balanced</span><span>Right</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card col-span-12">
+            <h2 class="card-title">2. 표준 그룹 대비 위치 (백분위)</h2>
+            <div class="grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;">
+                <div style="text-align: center;">
+                    <p class="label" style="color: var(--text-secondary);">보행 속도 분포</p>
+                    <div class="chart-container" style="height: 180px;">
+                        <canvas id="distributionChart1"></canvas>
+                    </div>
+                    <p style="font-size: 0.9rem;">당신은 상위 <strong class="txt-accent">35%</strong>에 속합니다.</p>
+                </div>
+                 <div style="text-align: center;">
+                    <p class="label" style="color: var(--text-secondary);">보폭(Stride) 길이 분포</p>
+                    <div class="chart-container" style="height: 180px;">
+                        <canvas id="distributionChart2"></canvas>
+                    </div>
+                     <p style="font-size: 0.9rem;">당신은 상위 <strong class="txt-success">18%</strong>에 속합니다. (우수)</p>
+                </div>
+                <div style="text-align: center;">
+                    <p class="label" style="color: var(--text-secondary);">최대 무릎 굴곡 각도(ROM) 분포</p>
+                    <div class="chart-container" style="height: 180px;">
+                        <canvas id="distributionChart3"></canvas>
+                    </div>
+                     <p style="font-size: 0.9rem;">당신은 하위 <strong class="txt-warning">42%</strong>에 속합니다. (개선 필요)</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card col-span-12">
+            <h2 class="card-title">3. 하지 관절 운동학 (보행 주기에 따른 각도 변화)</h2>
+            <p style="color: var(--text-secondary); margin-bottom: 20px;">
+                * 실선: 사용자 데이터 (파랑: 왼쪽 / 노랑: 오른쪽) | 회색 영역: 표준 정상 범위(±1SD)
+            </p>
+            <div class="grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 25px;">
+                <div><h4 style="text-align:center; margin:5px 0;">고관절 굴곡/신전 (Hip Flexion/Extension)</h4><div class="chart-container"><canvas id="kinematicsHipFlex"></canvas></div></div>
+                <div><h4 style="text-align:center; margin:5px 0;">고관절 내전/외전 (Hip Adduction/Abduction)</h4><div class="chart-container"><canvas id="kinematicsHipAdd"></canvas></div></div>
+                <div><h4 style="text-align:center; margin:5px 0;">골반 회전 (Pelvic Rotation)</h4><div class="chart-container"><canvas id="kinematicsPelvicRot"></canvas></div></div>
+
+                <div><h4 style="text-align:center; margin:5px 0;">무릎 굴곡/신전 (Knee Flexion/Extension)</h4><div class="chart-container"><canvas id="kinematicsKneeFlex"></canvas></div></div>
+                 <div style="opacity: 0.5; filter: blur(1px);"><h4 style="text-align:center; margin:5px 0;">무릎 내반/외반 (미지원)</h4><div class="chart-container" style="background: rgba(0,0,0,0.2); display:flex; justify-content:center; align-items:center;">No Data</div></div>
+                 <div><h4 style="text-align:center; margin:5px 0;">무릎 회전 (Knee Rotation)</h4><div class="chart-container"><canvas id="kinematicsKneeRot"></canvas></div></div>
+
+                 <div><h4 style="text-align:center; margin:5px 0;">발목 배측/저측 굴곡 (Ankle Dorsi/Plantar)</h4><div class="chart-container"><canvas id="kinematicsAnkleFlex"></canvas></div></div>
+                 <div><h4 style="text-align:center; margin:5px 0;">발목 내반/외반 (Ankle Inversion/Eversion)</h4><div class="chart-container"><canvas id="kinematicsAnkleInv"></canvas></div></div>
+                 <div><h4 style="text-align:center; margin:5px 0;">발 회전각 (Foot Progression Angle)</h4><div class="chart-container"><canvas id="kinematicsFootProg"></canvas></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab-lifestyle-clinical" class="tab-content">
+        <div class="card col-span-6">
+            <h2 class="card-title" style="border-color: var(--warning);">자세 및 척추 건강 (Static Posture)</h2>
+             <div class="metric-grid">
+                <div class="metric-box"><span class="label">거북목 각도(FHP)</span><span class="value txt-warning">15°</span> <span class="unit">(주의)</span></div>
+                <div class="metric-box"><span class="label">어깨 높이 차이</span><span class="value">0.5</span> <span class="unit">cm (정상)</span></div>
+                <div class="metric-box"><span class="label">골반 경사도</span><span class="value">전방 8°</span> <span class="unit">(약간 전만)</span></div>
+                <div class="metric-box"><span class="label">척추 측만 징후</span><span class="value txt-success">음성</span></div>
+            </div>
+        </div>
+
+        <div class="card col-span-6">
+             <h2 class="card-title">균형 및 기타 임상 지표</h2>
+             <div class="metric-grid">
+                 <div class="metric-box"><span class="label">정적 균형(외발서기)</span><span class="value">24</span> <span class="unit">초 (양호)</span></div>
+                 <div class="metric-box"><span class="label">미세 손떨림(Tremor)</span><span class="value txt-success">없음</span></div>
+                 <div class="metric-box"><span class="label">안구 움직임 반응</span><span class="value">정상</span></div>
+             </div>
+        </div>
+
+        <div class="card col-span-12">
+            <h2 class="card-title" style="border-color: var(--purple);">피부 건강 및 라이프스타일 추정</h2>
+            <div style="display: flex; gap: 20px;">
+                <div class="metric-grid" style="flex: 1;">
+                    <div class="metric-box"><span class="label">피부 수분도(추정)</span><span class="value">72/100</span> <span class="unit">(양호)</span></div>
+                    <div class="metric-box"><span class="label">다크서클/피로도</span><span class="value txt-warning">약간 있음</span></div>
+                </div>
+                <div class="metric-grid" style="flex: 1;">
+                     <div class="metric-box"><span class="label">생체 나이(Face)</span><span class="value">32</span> <span class="unit">세 (-2세)</span></div>
+                     <div class="metric-box"><span class="label">수면 질 추정(안색)</span><span class="value">보통</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    </div> <script>
+    // 1. 탭 전환 함수
+    function openTab(evt, tabName) {
+        var i, tabcontent, tablinks;
+        tabcontent = document.getElementsByClassName("tab-content");
+        for (i = 0; i < tabcontent.length; i++) {
+            tabcontent[i].style.display = "none";
+            tabcontent[i].classList.remove("active");
+        }
+        tablinks = document.getElementsByClassName("tab-btn");
+        for (i = 0; i < tablinks.length; i++) {
+            tablinks[i].className = tablinks[i].className.replace(" active", "");
+        }
+        document.getElementById(tabName).style.display = "grid";
+        document.getElementById(tabName).classList.add("active");
+        evt.currentTarget.className += " active";
+
+        // 탭 전환 시 차트 리사이즈 문제 해결을 위해 강제 업데이트 (필요 시)
+        // Chart.helpers.each(Chart.instances, function(instance){ instance.resize(); });
+    }
+
+    // Chart.js 전역 설정 (다크 테마)
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.05)';
+    Chart.defaults.font.family = "'Pretendard', sans-serif";
+
+    // ================= TAB 1: Overview Charts =================
+
+    // 종합 점수 도넛 차트
+    const scoreCtx = document.getElementById('scoreChart').getContext('2d');
+    new Chart(scoreCtx, {
+        type: 'doughnut',
+        data: {
+            datasets: [{
+                data: [85, 15],
+                backgroundColor: ['#8b5cf6', 'rgba(255,255,255,0.05)'],
+                borderWidth: 0,
+                cutout: '85%'
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { tooltip: { enabled: false } } }
+    });
+
+    // ================= TAB 2: Body & Vitals Charts =================
+
+    // 신체 둘레 변화 추이 (Line Chart)
+    const trendCtx = document.getElementById('bodyTrendChart').getContext('2d');
+    new Chart(trendCtx, {
+        type: 'line',
+        data: {
+            labels: ['10월', '11월', '12월', '1월', '2월(현재)'],
+            datasets: [{
+                label: '허리 둘레 (cm)',
+                data: [85.2, 84.5, 83.0, 82.1, 81.0],
+                borderColor: '#10b981',
+                backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                fill: true,
+                tension: 0.3
+            }, {
+                label: '가슴 둘레 (cm)',
+                data: [99.0, 99.2, 98.8, 98.5, 98.5],
+                borderColor: '#3b82f6',
+                fill: false,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            scales: { y: { beginAtZero: false, min: 75 } },
+            plugins: { legend: { position: 'top' } }
+        }
+    });
+
+    // 심박수 그래프 (간단한 Line)
+    new Chart(document.getElementById('hrChart').getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: ['-60s', '-45s', '-30s', '-15s', 'Now'],
+            datasets: [{
+                data: [72, 75, 82, 79, 78],
+                borderColor: '#ef4444',
+                borderWidth: 2,
+                pointRadius: 0,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            scales: { x: { display: false }, y: { display: false } },
+            plugins: { legend: { display: false } }
+        }
+    });
+
+    // ================= TAB 3: Motion & Gait Charts =================
+
+    // 2. 표준 분포 차트 생성 함수 (재사용)
+    function createDistributionChart(canvasId, userValuePercent, color) {
+        const ctx = document.getElementById(canvasId).getContext('2d');
+        // 표준 정규분포 데이터 생성 (더미)
+        const labels = Array.from({length: 21}, (_, i) => (i * 5) + '%'); // 0% ~ 100%
+        const dataPoints = [1, 2, 5, 10, 18, 25, 32, 38, 42, 44, 45, 44, 42, 38, 32, 25, 18, 10, 5, 2, 1]; // 종형 곡선 형태
+
+        const userIndex = Math.round(userValuePercent / 5); // 사용자 위치 인덱스 계산
+
+        const backgroundColors = dataPoints.map((_, index) => index === userIndex ? color : 'rgba(255,255,255,0.1)');
+        const borderColors = dataPoints.map((_, index) => index === userIndex ? color : 'rgba(255,255,255,0.2)');
+
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: '분포도',
+                    data: dataPoints,
+                    backgroundColor: backgroundColors,
+                    borderColor: borderColors,
+                    borderWidth: 1,
+                    barPercentage: 1.0, categoryPercentage: 1.0 // 히스토그램처럼 붙여서 표시
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: {
+                    x: { display: false, grid: { display: false } },
+                    y: { display: false, grid: { display: false } }
+                },
+                plugins: { legend: { display: false }, tooltip: { enabled: false } },
+                animation: { duration: 0 } // 성능을 위해 애니메이션 끔
+            }
+        });
+    }
+
+    // 분포 차트 생성 실행 (예시 데이터: 속도 상위 35%, 보폭 상위 18%, 무릎 하위 42%)
+    // 상위 %는 오른쪽, 하위 %는 왼쪽. 입력값은 0~100 스케일로 변환 필요.
+    createDistributionChart('distributionChart1', 65, '#3b82f6'); // 상위 35% -> 65 지점
+    createDistributionChart('distributionChart2', 82, '#10b981'); // 상위 18% -> 82 지점
+    createDistributionChart('distributionChart3', 42, '#f59e0b'); // 하위 42% -> 42 지점
+
+
+    // 3. 키네마틱스 그래프 생성 함수 (복합 라인 차트)
+    function createKinematicsChart(canvasId, label, yMin, yMax) {
+        const ctx = document.getElementById(canvasId).getContext('2d');
+        // 더미 데이터 생성 (보행 주기 0~100%)
+        const labels = Array.from({length: 11}, (_, i) => i * 10); // 0, 10, ... 100
+        // 표준 범위 (회색 영역) - 상한/하한
+        const stdUpper = [20, 25, 35, 45, 40, 25, 10, 5, 10, 15, 20].map(v => v * (yMax/50));
+        const stdLower = [10, 15, 20, 25, 20, 10, -5, -10, -5, 5, 10].map(v => v * (yMax/50));
+        // 사용자 데이터 (왼쪽-파랑, 오른쪽-노랑)
+        const userLeft = stdUpper.map(v => v - 5 + Math.random()*2);
+        const userRight = stdUpper.map(v => v - 8 + Math.random()*3);
+
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Left (사용자)',
+                        data: userLeft,
+                        borderColor: '#3b82f6', // 파랑
+                        borderWidth: 2, fill: false, pointRadius: 0, tension: 0.4
+                    },
+                    {
+                        label: 'Right (사용자)',
+                        data: userRight,
+                        borderColor: '#f59e0b', // 노랑
+                        borderWidth: 2, fill: false, pointRadius: 0, tension: 0.4
+                    },
+                    {
+                        label: '표준 범위 상한',
+                        data: stdUpper,
+                        borderColor: 'transparent', pointRadius: 0, fill: '+1', // 다음 데이터셋까지 채움
+                        backgroundColor: 'rgba(255,255,255,0.05)' // 회색 영역
+                    },
+                    {
+                        label: '표준 범위 하한',
+                        data: stdLower,
+                        borderColor: 'transparent', pointRadius: 0, fill: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: {
+                    y: { min: yMin, max: yMax, grid: { color: 'rgba(255,255,255,0.05)' } },
+                    x: { grid: { display: false } }
+                },
+                plugins: {
+                    legend: { display: false }, // 범례는 상단 텍스트로 대체
+                    tooltip: { mode: 'index', intersect: false }
+                }
+            }
+        });
+    }
+
+    // 키네마틱스 차트 생성 실행 (각도 범위는 임의 설정)
+    // Hip
+    createKinematicsChart('kinematicsHipFlex', 'Hip Flex/Ext', -20, 50);
+    createKinematicsChart('kinematicsHipAdd', 'Hip Add/Abd', -10, 15);
+    createKinematicsChart('kinematicsPelvicRot', 'Pelvic Rot', -10, 10);
+    // Knee
+    createKinematicsChart('kinematicsKneeFlex', 'Knee Flex/Ext', 0, 70);
+    createKinematicsChart('kinematicsKneeRot', 'Knee Rot', -15, 15);
+    // Ankle
+    createKinematicsChart('kinematicsAnkleFlex', 'Ankle Flex', -20, 30);
+    createKinematicsChart('kinematicsAnkleInv', 'Ankle Inv/Eve', -15, 15);
+    createKinematicsChart('kinematicsFootProg', 'Foot Angle', -5, 25);
+
+</script>
+</body>
+</html>
